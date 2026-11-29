@@ -15,7 +15,7 @@ export const CATEGORIES: CategoryDef[] = [
   { id: 'medical', name: '医疗', icon: 'medical', type: 'expense', color: '#d88787' },
   { id: 'education', name: '教育', icon: 'education', type: 'expense', color: '#71b8b2' },
   { id: 'communication', name: '通讯', icon: 'communication', type: 'expense', color: '#8bb3dc' },
-  { id: 'fitness', name: '运动', icon: 'fitness', type: 'expense', color: '#dfa873' },
+  { id: 'personal', name: '个人', icon: 'personal', type: 'expense', color: '#dfa873' },
   { id: 'travel', name: '旅行', icon: 'travel', type: 'expense', color: '#74bba9' },
   { id: 'family', name: '亲子', icon: 'family', type: 'expense', color: '#d592a4' },
   { id: 'other_expense', name: '其他支出', icon: 'other', type: 'expense', color: '#9ba5b4' },
