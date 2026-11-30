@@ -797,6 +797,8 @@ b, strong { font-variant-numeric: tabular-nums; }
 .recharts-cartesian-axis-tick-value,
 .recharts-polar-angle-axis-tick-value,
 .recharts-polar-radius-axis-tick-value { fill: var(--ink-3) !important; }
+.recharts-pie-sector,
+.recharts-pie-sector .recharts-sector { stroke: none !important; }
 .recharts-pie-label-text { fill: var(--chart-label) !important; }
 .recharts-pie-label-line { stroke: var(--chart-label) !important; }
 .section-divider { height: 1px; background: var(--divider); margin: 18px 0 14px; }
