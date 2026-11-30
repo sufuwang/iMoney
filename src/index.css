@@ -634,6 +634,8 @@ b, strong { font-variant-numeric: tabular-nums; }
 .detail-hero { display: flex; flex-direction: column; align-items: center; padding: 20px 0; }
 
 /* ---------- Transactions & structure ---------- */
+.ant-listy-item:last-child,
+.ant-listy-item:last-of-type { border-bottom: none !important; }
 .txn-item,
 .clickable-list-item {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0;
