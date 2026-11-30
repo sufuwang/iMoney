@@ -298,7 +298,7 @@ export default function TransactionModal({
       onClose={onCancel}
       closable={{ placement: 'end' }}
       placement={isMobile ? 'bottom' : 'right'}
-      size={isMobile ? '84vh' : 520}
+      size={isMobile ? 'auto' : 520}
       destroyOnHidden
       className="app-drawer entry-drawer"
       title={<DrawerHead icon={<HeaderIcon />} title={title} subtitle={subtitle} />}

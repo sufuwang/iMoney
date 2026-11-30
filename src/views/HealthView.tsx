@@ -128,7 +128,7 @@ export default function HealthView({ transactions, settings, onViewExpenseGroup 
     <Space orientation="vertical" size={14} style={{ width: '100%' }}>
       <Card size="small">
         <div className="health-score">
-          <div className="health-score-ring" style={{ background: `conic-gradient(${scoreColor} ${score * 3.6}deg, #eef0f5 0)` }}>
+          <div className="health-score-ring" style={{ background: `conic-gradient(${scoreColor} ${score * 3.6}deg, var(--chart-grid) 0)` }}>
             <div className="health-score-inner">
               <strong>{score}</strong>
               <span>健康指数</span>
@@ -176,7 +176,7 @@ export default function HealthView({ transactions, settings, onViewExpenseGroup 
               <YAxis domain={[0, 100]} tickFormatter={(value) => `${value}%`} tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} width={44} />
               <Tooltip
                 formatter={(value: number) => [`${Number(value).toFixed(1)}%`, '储蓄率']}
-                contentStyle={{ borderRadius: 6, border: '1px solid #eef0f5', fontSize: 12 }}
+                contentStyle={{ borderRadius: 6, border: '1px solid var(--divider)', fontSize: 12 }}
               />
               <Area
                 type="monotone"

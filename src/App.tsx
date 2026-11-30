@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BorderBeam, ConfigProvider, message } from 'antd';
+import { BorderBeam, ConfigProvider, message, theme } from 'antd';
 import {
   DownOutlined,
   PlusOutlined,
@@ -44,6 +44,17 @@ export default function App() {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [viewing, setViewing] = useState<Transaction | null>(null);
   const [categoryDetail, setCategoryDetail] = useState<{ id: string; rows: Transaction[]; title?: string } | null>(null);
+  const [isDark, setIsDark] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches,
+  );
+
+  useEffect(() => {
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = (event: MediaQueryListEvent) => setIsDark(event.matches);
+    setIsDark(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
 
   const yearRows = useMemo(
     () => inRange(transactions, dayjs().startOf('year'), dayjs().endOf('year')),
@@ -201,14 +212,15 @@ export default function App() {
     <ConfigProvider
       locale={zhCN}
       theme={{
+        algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
         token: {
-          colorPrimary: '#4f46e5',
+          colorPrimary: isDark ? '#9299ff' : '#4f46e5',
           borderRadius: 6,
           borderRadiusLG: 6,
           borderRadiusSM: 6,
           borderRadiusXS: 6,
-          colorBgLayout: '#f2f4f8',
-          colorText: '#1a1d29',
+          colorBgLayout: isDark ? '#0e1119' : '#f2f4f8',
+          colorText: isDark ? '#eef0f7' : '#1a1d29',
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif",
         },
       }}

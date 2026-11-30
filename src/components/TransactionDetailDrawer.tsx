@@ -51,7 +51,7 @@ export default function TransactionDetailDrawer({
       onClose={onClose}
       closable={{ placement: 'end' }}
       placement={isMobile ? 'bottom' : 'right'}
-      size={isMobile ? '78vh' : 420}
+      size={isMobile ? 'auto' : 420}
       footer={
         transaction && (
           <Space style={{ justifyContent: 'flex-end', display: 'flex' }}>

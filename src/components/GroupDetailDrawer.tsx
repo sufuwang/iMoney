@@ -39,7 +39,7 @@ export default function GroupDetailDrawer({ label, rows, currencies, onClose, on
       onClose={onClose}
       closable={{ placement: 'end' }}
       placement={isMobile ? 'bottom' : 'right'}
-      size={isMobile ? '82vh' : 480}
+      size={isMobile ? 'auto' : 480}
     >
       {rows.length === 0 ? (
         <Empty description="暂无记录" />
