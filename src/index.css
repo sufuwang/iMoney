@@ -779,6 +779,10 @@ b, strong { font-variant-numeric: tabular-nums; }
 .chart-legend-static .chart-legend-item:hover { background: color-mix(in srgb, var(--legend-color) 10%, var(--mix-tint)); }
 .chart-legend-static .chart-legend-item:active { transform: none; }
 .recharts-tooltip-wrapper { z-index: 2147483647 !important; }
+.recharts-default-tooltip {
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+}
 .chart-tooltip {
   position: relative; z-index: 2147483647;
   background: var(--surface); border: 1px solid var(--divider); border-radius: 12px;
