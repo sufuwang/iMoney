@@ -25,8 +25,14 @@ import type { AssetSnapshot, CurrencyConfig } from '../types';
 const INVESTMENT_TYPES = ASSET_TYPES.filter((item) => item.value !== CASH_ASSET_TYPE);
 const CASH_COLOR = ASSET_TYPES.find((item) => item.value === CASH_ASSET_TYPE)?.color ?? '#d4b46f';
 const ASSET_TOTAL_COLOR = '#4f46e5';
+const TOTAL_PRINCIPAL_COLOR = '#64748b';
+const TOTAL_LEGEND = [
+  { key: 'total', label: '总资产', dataKey: '资产总额', color: ASSET_TOTAL_COLOR, dash: '4 4' },
+  { key: 'principal', label: '总投资本金', dataKey: '总投资本金', color: TOTAL_PRINCIPAL_COLOR, dash: undefined },
+] as const;
+const principalOf = (amount: number, profit: number) => amount - profit;
 const returnRateOf = (amount: number, profit: number) => {
-  const costBasis = Math.abs(profit) + amount;
+  const costBasis = principalOf(amount, profit);
   return costBasis > 0 ? (profit / costBasis) * 100 : 0;
 };
 
@@ -63,7 +69,19 @@ interface RateLine {
   key: string;
   name: string;
   color: string;
+  dataKey?: string;
+  dash?: string;
 }
+
+const VALUE_LEGEND: RateLine[] = INVESTMENT_TYPES.map((type) => ({
+  key: type.value,
+  name: type.label,
+  color: type.color,
+}));
+const RETURN_LEGEND: RateLine[] = [
+  ...VALUE_LEGEND,
+  { key: 'total', name: '总资产', color: ASSET_TOTAL_COLOR, dash: '4 4' },
+];
 
 function RateTooltip({ active, payload, label }: { active?: boolean; payload?: TooltipItem[]; label?: string }) {
   if (!active || !payload?.length) return null;
@@ -94,10 +112,40 @@ function RateLineChart({ data, lines }: { data: Record<string, string | number>[
             <Line
               key={line.key}
               type="monotone"
-              dataKey={line.key}
+              dataKey={line.dataKey ?? line.key}
               name={line.name}
               stroke={line.color}
               strokeWidth={2}
+              strokeDasharray={line.dash}
+              dot={false}
+              activeDot={{ r: 4 }}
+              isAnimationActive={false}
+            />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function MoneyLineChart({ data, lines }: { data: Record<string, string | number>[]; lines: RateLine[] }) {
+  return (
+    <div className="chart-container chart-container-compact">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef0f5" />
+          <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} minTickGap={16} />
+          <YAxis tickFormatter={formatAxisMoney} tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} width={52} />
+          <Tooltip content={<AssetTooltip />} />
+          {lines.map((line) => (
+            <Line
+              key={line.key}
+              type="monotone"
+              dataKey={line.dataKey ?? line.key}
+              name={line.name}
+              stroke={line.color}
+              strokeWidth={2}
+              strokeDasharray={line.dash}
               dot={false}
               activeDot={{ r: 4 }}
               isAnimationActive={false}
@@ -152,26 +200,55 @@ export default function InvestmentView({ assets, configs, onAddAsset, onDeleteAs
   const rows = useMemo(() => assetRows(assets, configs), [assets, configs]);
   const latest = rows[rows.length - 1] ?? null;
   const returnRate = latest?.returnRate ?? 0;
-  const [hiddenInvestmentTypes, setHiddenInvestmentTypes] = useState<string[]>([]);
+  const [hiddenValueTypes, setHiddenValueTypes] = useState<string[]>([]);
   const [hiddenReturnTypes, setHiddenReturnTypes] = useState<string[]>([]);
+  const [hiddenTotalTypes, setHiddenTotalTypes] = useState<string[]>([]);
 
   const chartData = rows.map((row) => ({
     label: row.month.slice(2),
     ...Object.fromEntries(INVESTMENT_TYPES.map((type) => [type.label, row[type.value]])),
+    ...Object.fromEntries(INVESTMENT_TYPES.map((type) => [
+      `${type.label}本金`,
+      principalOf(row[type.value], row.profitByType[type.value]),
+    ])),
     ...Object.fromEntries(INVESTMENT_TYPES.map((type) => [
       `${type.label}收益率`,
       returnRateOf(row[type.value], row.profitByType[type.value]),
     ])),
     现金: row.cash,
     资产总额: row.total,
+    总投资本金: principalOf(row.investment, row.profit),
     总收益率: row.returnRate,
   }));
-  const activeReturnTypes = INVESTMENT_TYPES.filter((type) => !hiddenReturnTypes.includes(type.value));
+  const activeReturnLines = [
+    ...INVESTMENT_TYPES
+      .filter((type) => !hiddenReturnTypes.includes(type.value))
+      .map((type) => ({
+        key: `${type.value}_rate`,
+        dataKey: `${type.label}收益率`,
+        name: type.label,
+        color: type.color,
+      })),
+    ...(hiddenReturnTypes.includes('total')
+      ? []
+      : [{ key: 'total_rate', dataKey: '总收益率', name: '总资产', color: ASSET_TOTAL_COLOR, dash: '4 4' }]),
+  ];
+  const activeValueLines = INVESTMENT_TYPES
+    .filter((type) => !hiddenValueTypes.includes(type.value))
+    .flatMap((type) => [
+      { key: `${type.value}_market`, dataKey: type.label, name: `${type.label}市值`, color: type.color },
+      { key: `${type.value}_principal`, dataKey: `${type.label}本金`, name: `${type.label}本金`, color: type.color, dash: '4 4' },
+    ]);
+  const activeTotalLines = TOTAL_LEGEND.filter((item) => !hiddenTotalTypes.includes(item.key));
   const allocation = latest
     ? ASSET_TYPES.map((type) => ({
+        type: type.value,
         name: type.label,
         value: latest[type.value],
         color: type.color,
+        rate: type.value === CASH_ASSET_TYPE || !latest
+          ? null
+          : returnRateOf(latest[type.value], latest.profitByType[type.value]),
       })).filter((item) => item.value > 0)
     : [];
   const allocationWithPercent = [...allocation]
@@ -270,7 +347,7 @@ export default function InvestmentView({ assets, configs, onAddAsset, onDeleteAs
         const type = ASSET_TYPES.find((item) => item.value === row.type);
         const amount = convertToBase(row.amount, row.currency, configs);
         const profit = convertToBase(row.profit ?? 0, row.currency, configs);
-        const costBasis = Math.abs(profit) + amount;
+        const costBasis = principalOf(amount, profit);
         const rate = costBasis > 0 ? (profit / costBasis) * 100 : 0;
         const profitText = row.type === CASH_ASSET_TYPE
           ? '不计收益'
@@ -299,7 +376,7 @@ export default function InvestmentView({ assets, configs, onAddAsset, onDeleteAs
           uniformSize
           items={[
             { label: '总资产', value: formatMoney(latest?.total ?? 0) },
-            { label: '投资本金', value: formatMoney(latest?.investment ?? 0) },
+            { label: '投资市值', value: formatMoney(latest?.investment ?? 0) },
             {
               label: '资产收益率',
               value: `${returnRate >= 0 ? '+' : ''}${returnRate.toFixed(2)}%`,
@@ -309,7 +386,7 @@ export default function InvestmentView({ assets, configs, onAddAsset, onDeleteAs
         />
       </Card>
 
-      <Card size="small" title="资产配置">
+      <Card size="small" title="资产构成" extra={<Typography.Text type="secondary">金额按当前市值 / 余额统计</Typography.Text>}>
         {allocation.length === 0 ? (
           <Empty description="暂无数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />
         ) : (
@@ -342,6 +419,9 @@ export default function InvestmentView({ assets, configs, onAddAsset, onDeleteAs
                     <span className="category-row-name">{item.name}</span>
                     <span className="category-row-amount">{formatMoney(item.value)}</span>
                     <span className="category-row-percent">{item.percent.toFixed(1)}%</span>
+                    <span className={`category-row-rate ${item.rate === null ? 'is-muted' : item.rate >= 0 ? 'income' : 'expense'}`}>
+                      {item.rate === null ? '不计收益' : `${item.rate >= 0 ? '+' : ''}${item.rate.toFixed(1)}%`}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -350,92 +430,114 @@ export default function InvestmentView({ assets, configs, onAddAsset, onDeleteAs
         )}
       </Card>
 
+      <Card size="small" title="现金余额走势">
+        {rows.length === 0 ? (
+          <Empty description="暂无数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+        ) : (
+          <SimpleTrendChart data={chartData} dataKey="现金" color={CASH_COLOR} gradientId="cashTrendGradient" />
+        )}
+      </Card>
+
       <Card
         size="small"
-        title="资产走势"
+        title="投资市值与本金走势"
         extra={
-          <Space size={4} align="center">
-            <Typography.Text type="secondary">投资本金 = 主动基金 + 纳指 + 标普</Typography.Text>
-            {hiddenInvestmentTypes.length > 0 && (
-              <Button type="link" size="small" onClick={() => setHiddenInvestmentTypes([])}>全选</Button>
-            )}
-          </Space>
+          hiddenValueTypes.length > 0 ? (
+            <Button type="link" size="small" onClick={() => setHiddenValueTypes([])}>全选</Button>
+          ) : undefined
         }
       >
         {rows.length === 0 ? (
           <Empty description="还没有资产记录" image={Empty.PRESENTED_IMAGE_SIMPLE} />
         ) : (
           <>
-            {INVESTMENT_TYPES.length > 1 && (
-              <div className="chart-legend">
-                {INVESTMENT_TYPES.map((item) => {
-                  const checked = !hiddenInvestmentTypes.includes(item.value);
-                  return (
-                    <button
-                      key={item.value}
-                      type="button"
-                      className={`chart-legend-item${checked ? ' is-active' : ''}`}
-                      style={{ '--legend-color': item.color } as CSSProperties}
-                      aria-pressed={checked}
-                      onClick={() =>
-                        setHiddenInvestmentTypes((current) =>
-                          checked
-                            ? [...current, item.value]
-                            : current.filter((value) => value !== item.value),
-                        )
-                      }
-                    >
-                      <span className="chart-legend-mark" />
-                      <span className="chart-legend-label">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-            <div className="chart-container">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 12, right: 12, left: 0, bottom: 0 }}>
-                  <defs>
-                    {INVESTMENT_TYPES.map((type, index) => (
-                      <linearGradient key={type.value} id={`investmentGradient${index}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor={type.color} stopOpacity={0.35} />
-                        <stop offset="95%" stopColor={type.color} stopOpacity={0} />
-                      </linearGradient>
-                    ))}
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef0f5" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} minTickGap={16} />
-                  <YAxis tickFormatter={formatAxisMoney} tick={{ fontSize: 11, fill: '#9ca3af' }} axisLine={false} tickLine={false} width={52} />
-                  <Tooltip content={<AssetTooltip />} />
-                  {INVESTMENT_TYPES.map((type, index) =>
-                    hiddenInvestmentTypes.includes(type.value) ? null : (
-                      <Area
-                        key={type.value}
-                        type="monotone"
-                        dataKey={type.label}
-                        stackId="investment"
-                        stroke={type.color}
-                        fill={`url(#investmentGradient${index})`}
-                        strokeWidth={2}
-                        isAnimationActive={false}
-                      />
-                    ),
-                  )}
-                </AreaChart>
-              </ResponsiveContainer>
+            <div className="chart-legend">
+              {VALUE_LEGEND.map((item) => {
+                const checked = !hiddenValueTypes.includes(item.key);
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`chart-legend-item${checked ? ' is-active' : ''}`}
+                    style={{ '--legend-color': item.color } as CSSProperties}
+                    aria-pressed={checked}
+                    onClick={() =>
+                      setHiddenValueTypes((current) =>
+                        checked
+                          ? [...current, item.key]
+                          : current.filter((key) => key !== item.key),
+                      )
+                    }
+                  >
+                    <span className="chart-legend-mark" />
+                    <span className="chart-legend-label">{item.name}</span>
+                  </button>
+                );
+              })}
             </div>
+            {activeValueLines.length === 0 ? (
+              <Empty description="已隐藏全部曲线" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+            ) : (
+              <MoneyLineChart data={chartData} lines={activeValueLines} />
+            )}
+          </>
+        )}
+      </Card>
+
+      <Card
+        size="small"
+        title="投资收益率走势"
+        extra={
+          hiddenReturnTypes.length > 0 ? (
+            <Button type="link" size="small" onClick={() => setHiddenReturnTypes([])}>全选</Button>
+          ) : undefined
+        }
+      >
+        {rows.length === 0 ? (
+          <Empty description="暂无数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+        ) : (
+          <>
+            <div className="chart-legend">
+              {RETURN_LEGEND.map((item) => {
+                const checked = !hiddenReturnTypes.includes(item.key);
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`chart-legend-item${checked ? ' is-active' : ''}`}
+                    style={{ '--legend-color': item.color } as CSSProperties}
+                    aria-pressed={checked}
+                    onClick={() =>
+                      setHiddenReturnTypes((current) =>
+                        checked
+                          ? [...current, item.key]
+                          : current.filter((key) => key !== item.key),
+                      )
+                    }
+                  >
+                    <span className="chart-legend-mark" />
+                    <span className="chart-legend-label">{item.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {activeReturnLines.length === 0 ? (
+              <Empty description="已隐藏全部曲线" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+            ) : (
+              <RateLineChart data={chartData} lines={activeReturnLines} />
+            )}
           </>
         )}
       </Card>
 
       <Row gutter={[12, 12]}>
-        <Col xs={24} sm={12}>
+        <Col xs={24}>
           <Card
             size="small"
-            title="分类收益率走势"
+            title="总资产与投资本金走势"
             extra={
-              hiddenReturnTypes.length > 0 ? (
-                <Button type="link" size="small" onClick={() => setHiddenReturnTypes([])}>全选</Button>
+              hiddenTotalTypes.length > 0 ? (
+                <Button type="link" size="small" onClick={() => setHiddenTotalTypes([])}>全选</Button>
               ) : undefined
             }
           >
@@ -444,38 +546,39 @@ export default function InvestmentView({ assets, configs, onAddAsset, onDeleteAs
             ) : (
               <>
                 <div className="chart-legend">
-                  {INVESTMENT_TYPES.map((type) => {
-                    const checked = !hiddenReturnTypes.includes(type.value);
+                  {TOTAL_LEGEND.map((item) => {
+                    const checked = !hiddenTotalTypes.includes(item.key);
                     return (
                       <button
-                        key={type.value}
+                        key={item.key}
                         type="button"
                         className={`chart-legend-item${checked ? ' is-active' : ''}`}
-                        style={{ '--legend-color': type.color } as CSSProperties}
+                        style={{ '--legend-color': item.color } as CSSProperties}
                         aria-pressed={checked}
                         onClick={() =>
-                          setHiddenReturnTypes((current) =>
+                          setHiddenTotalTypes((current) =>
                             checked
-                              ? [...current, type.value]
-                              : current.filter((value) => value !== type.value),
+                              ? [...current, item.key]
+                              : current.filter((key) => key !== item.key),
                           )
                         }
                       >
                         <span className="chart-legend-mark" />
-                        <span className="chart-legend-label">{type.label}</span>
+                        <span className="chart-legend-label">{item.label}</span>
                       </button>
                     );
                   })}
                 </div>
-                {activeReturnTypes.length === 0 ? (
-                  <Empty description="已隐藏全部类别" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+                {activeTotalLines.length === 0 ? (
+                  <Empty description="已隐藏全部曲线" image={Empty.PRESENTED_IMAGE_SIMPLE} />
                 ) : (
-                  <RateLineChart
+                  <MoneyLineChart
                     data={chartData}
-                    lines={activeReturnTypes.map((type) => ({
-                      key: `${type.label}收益率`,
-                      name: type.label,
-                      color: type.color,
+                    lines={activeTotalLines.map((item) => ({
+                      key: item.dataKey,
+                      name: item.label,
+                      color: item.color,
+                      dash: item.dash,
                     }))}
                   />
                 )}
@@ -483,44 +586,11 @@ export default function InvestmentView({ assets, configs, onAddAsset, onDeleteAs
             )}
           </Card>
         </Col>
-        <Col xs={24} sm={12}>
-          <Card size="small" title="总收益率走势">
-            {rows.length === 0 ? (
-              <Empty description="暂无数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />
-            ) : (
-              <RateLineChart
-                data={chartData}
-                lines={[{ key: '总收益率', name: '资产总收益率', color: ASSET_TOTAL_COLOR }]}
-              />
-            )}
-          </Card>
-        </Col>
-      </Row>
-
-      <Row gutter={[12, 12]}>
-        <Col xs={24} sm={12}>
-          <Card size="small" title="现金走势">
-            {rows.length === 0 ? (
-              <Empty description="暂无数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />
-            ) : (
-              <SimpleTrendChart data={chartData} dataKey="现金" color={CASH_COLOR} gradientId="cashTrendGradient" />
-            )}
-          </Card>
-        </Col>
-        <Col xs={24} sm={12}>
-          <Card size="small" title="总资产走势" extra={<Typography.Text type="secondary">总资产 = 投资本金 + 现金</Typography.Text>}>
-            {rows.length === 0 ? (
-              <Empty description="暂无数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />
-            ) : (
-              <SimpleTrendChart data={chartData} dataKey="资产总额" color={ASSET_TOTAL_COLOR} gradientId="assetTotalTrendGradient" />
-            )}
-          </Card>
-        </Col>
       </Row>
 
       <Card
         size="small"
-        title="资产明细"
+        title="资产记录"
         styles={{ body: { padding: '6px 16px 10px' } }}
       >
         {groupedDetails.length > 0 ? (

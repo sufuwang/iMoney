@@ -47,9 +47,9 @@ export function assetRows(snapshots: AssetSnapshot[], configs: CurrencyConfig[])
     const profit = ASSET_TYPES
       .filter((item) => item.value !== CASH_ASSET_TYPE)
       .reduce((sum, item) => sum + values.profit[item.value], 0);
-    // 投资本金 = 总资产 - 现金（即非现金资产当前金额）
+    // 投资市值 = 总资产 - 现金（即非现金资产当前金额）
     const investment = total - cash;
-    const costBasis = Math.abs(profit) + investment;
+    const costBasis = investment - profit;
     const previousTotal = index > 0 ? sumOf(months[index - 1][1].amount) : 0;
     return {
       month,
